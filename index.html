@@ -2046,11 +2046,36 @@ ACT.stDmg=()=>{G.set.dmg=!G.set.dmg};
 ACT.stZoom=v=>{G.set.zoom=+v;resize()};
 ACT.stFs=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch(e){}return false};
 ACT.stExp=()=>{
-  let code='';try{code=btoa(unescape(encodeURIComponent(JSON.stringify(snapshot()))))}catch(e){}
-  showModal('匯出存檔','<p><small>複製下列文字，可在其他裝置「匯入」。</small></p><textarea class="inp" rows="6" readonly style="touch-action:auto;user-select:text">'+code+'</textarea>',[{t:'複製',c:'gold',keep:1,f:()=>{try{navigator.clipboard.writeText(code)}catch(e){}}},{t:'關閉'}]);return false};
+  try{
+    const data=JSON.stringify(snapshot(),null,2);
+    const blob=new Blob([data],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const d=new Date(),p2=n=>String(n).padStart(2,'0');
+    const a=document.createElement('a');
+    a.href=url;a.download='doupo-save-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    addChat('[系統] 存檔已匯出為 JSON 檔。');
+  }catch(e){addChat('[系統] 匯出失敗，請稍後再試。')}
+  return false};
 ACT.stImp=()=>{
-  showModal('匯入存檔','<p><small>貼上匯出的文字。匯入會覆蓋目前進度。</small></p><textarea id="impt" class="inp" rows="6" style="touch-action:auto;user-select:text"></textarea>',[{t:'匯入',c:'gold',f:()=>{
-    try{const o=JSON.parse(decodeURIComponent(escape(atob($('impt').value.trim()))));if(!o.P)throw 0;localStorage.setItem(SAVE_KEY,JSON.stringify(o));location.reload()}catch(e){addChat('[系統] 匯入失敗：存檔格式不正確。')}}},{t:'取消'}]);return false};
+  const inp=document.createElement('input');
+  inp.type='file';inp.accept='.json,application/json';
+  inp.addEventListener('change',()=>{
+    const f=inp.files&&inp.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onerror=()=>addChat('[系統] 匯入失敗：無法讀取檔案。');
+    rd.onload=()=>{
+      let o;
+      try{o=JSON.parse(String(rd.result).replace(/^\uFEFF/,''));if(!o||typeof o!=='object'||!o.P||typeof o.P!=='object')throw 0}
+      catch(e){addChat('[系統] 匯入失敗：請選擇有效的 JSON 存檔檔案。');return}
+      showModal('匯入存檔','<p>已讀取「'+esc(f.name)+'」。匯入會覆蓋目前進度，確定要繼續嗎？</p>',[{t:'確定匯入',c:'gold',f:()=>{
+        try{localStorage.setItem(SAVE_KEY,JSON.stringify(o));location.reload()}catch(e){addChat('[系統] 匯入失敗：無法寫入瀏覽器儲存空間。')}}},{t:'取消'}]);
+    };
+    rd.readAsText(f,'utf-8');
+  });
+  inp.click();
+  return false};
 ACT.stWipe=()=>{showModal('重置存檔','<p>確定要刪除所有進度並重新開始嗎？此操作無法復原。</p>',[{t:'確定重置',c:'red',f:()=>{try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(OLD_KEY)}catch(e){}started=false;location.reload()}},{t:'取消',c:'gold'}]);return false};
 
 /* ================= 變強 ================= */
@@ -2135,7 +2160,7 @@ const AI_RULES=[
   [/打坐/,()=>'主選單點「打坐」或按 Z：快速恢復生命與斗氣，並緩慢獲得經驗。移動或受擊會中斷。'],
   [/組隊|好友|隊友/,()=>'「組隊」最多 3 名模擬隊友，每人 +8% 經驗並協助攻擊。好友功能也是模擬角色，不會連線真人。'],
   [/操作|按鍵|鍵盤|搖桿|手機/,()=>'請看「百科 → 操作」。手機：搖桿＋「斬」＋技能圈；電腦：WASD、空白、1–5。'],
-  [/存檔|重置|備份/,()=>'進度自動存在瀏覽器。到「設定」可匯出存檔文字備份，或在其他裝置匯入。']
+  [/存檔|重置|備份/,()=>'進度自動存在瀏覽器。到「設定」可匯出 JSON 存檔檔案備份，或在其他裝置匯入。']
 ];
 function aiReply(q){const r=AI_RULES.find(x=>x[0].test(q));return r?r[1]():'我還不懂這個問題。試試問：怎麼變強、紫晶翼獅王、強化、裝備、技能、屬性、坐騎、交易、賺錢、打坐。'}
 WINS.ai={
